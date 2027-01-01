@@ -1,0 +1,270 @@
+{
+  "entities": {
+    "UsernameClaim": {
+      "title": "UsernameClaim",
+      "description": "Global unique reservation document keyed by lowercase-trimmed SHA-256 hex digest of the player name.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID or persistent guest_* UID that exclusively owns this player name.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nameHash": {
+          "type": "string",
+          "description": "SHA-256 lowercase hex digest of the trimmed lowercase player name.",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Original trimmed player name displayed in game.",
+          "minLength": 1,
+          "maxLength": 50000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when this name was claimed."
+        }
+      },
+      "required": ["ownerUid", "nameHash", "displayName", "createdAt"]
+    },
+    "PlayerAccount": {
+      "title": "PlayerAccount",
+      "description": "Online player profile metadata synced to Firestore (contains no PII such as email or phone).",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Player UID (Firebase Auth UID or guest_* UID) owning this profile.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Unique trimmed player display name.",
+          "minLength": 1,
+          "maxLength": 50000
+        },
+        "nameHash": {
+          "type": "string",
+          "description": "SHA-256 lowercase hex digest referencing /usernames/{nameHash}.",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "equippedSkin": {
+          "type": "string",
+          "description": "ID of the equipped skin.",
+          "minLength": 0,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "crowns": {
+          "type": "number",
+          "description": "Total crowns earned by the player."
+        },
+        "rp": {
+          "type": "number",
+          "description": "Current ranked points."
+        },
+        "rankedSeason": {
+          "type": "number",
+          "description": "Current ranked season number."
+        },
+        "level": {
+          "type": "number",
+          "description": "Player progression level (1..9999)."
+        },
+        "xp": {
+          "type": "number",
+          "description": "Current XP progress toward the next level (0..999)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the player profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest profile update."
+        }
+      },
+      "required": ["ownerUid", "name", "nameHash", "equippedSkin", "crowns", "rp", "rankedSeason", "createdAt", "updatedAt"]
+    },
+    "OnlineRoom": {
+      "title": "OnlineRoom",
+      "description": "Public matchmaking queue or private party game room.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 4, "maxLength": 12, "pattern": "^[A-Z0-9]+$" },
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 50000 },
+        "mode": { "type": "string", "enum": ["classic", "grandprix", "teams"] },
+        "rounds": { "type": "number" },
+        "playerCount": { "type": "number" },
+        "useBots": { "type": "boolean" },
+        "mapId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["waiting", "playing", "finished"] },
+        "roundMapId": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "roundNumber": { "type": "number" },
+        "startedAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "hostUid", "hostName", "mode", "rounds", "playerCount", "useBots", "mapId", "status", "roundMapId", "roundNumber", "startedAtMs", "createdAt", "updatedAt"]
+    },
+    "RoomPlayer": {
+      "title": "RoomPlayer",
+      "description": "Live multiplayer state of a player inside a room including position, status, combat hit, and emote/ability broadcast.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 50000 },
+        "skinId": { "type": "string", "minLength": 0, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "color": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "team": { "type": "string", "enum": ["", "blue", "red"] },
+        "slotIndex": { "type": "number" },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" },
+        "yaw": { "type": "number" },
+        "grounded": { "type": "boolean" },
+        "diving": { "type": "boolean" },
+        "eliminated": { "type": "boolean" },
+        "qualified": { "type": "boolean" },
+        "invisible": { "type": "boolean" },
+        "shielded": { "type": "boolean" },
+        "discoBall": { "type": "boolean" },
+        "actionKind": { "type": "string", "enum": ["", "emote", "ability", "combo"] },
+        "actionId": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9_:]*$" },
+        "actionSeq": { "type": "number" },
+        "hitTargetUid": { "type": "string", "minLength": 0, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "hitVx": { "type": "number" },
+        "hitVy": { "type": "number" },
+        "hitVz": { "type": "number" },
+        "hitStun": { "type": "number" },
+        "hitSeq": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "skinId", "color", "team", "slotIndex", "x", "y", "z", "yaw", "grounded", "diving", "eliminated", "qualified", "invisible", "shielded", "discoBall", "actionKind", "actionId", "actionSeq", "updatedAt"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Bidirectional friend request or accepted friendship between two players keyed by deterministic sorted pairId.",
+      "type": "object",
+      "properties": {
+        "pairId": { "type": "string", "minLength": 3, "maxLength": 260, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participants": { "type": "array" },
+        "requesterUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid1": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name1": { "type": "string", "minLength": 1, "maxLength": 50000 },
+        "skin1": { "type": "string", "minLength": 0, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "uid2": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name2": { "type": "string", "minLength": 1, "maxLength": 50000 },
+        "skin2": { "type": "string", "minLength": 0, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "status": { "type": "string", "enum": ["pending", "accepted"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["pairId", "participants", "requesterUid", "uid1", "name1", "skin1", "uid2", "name2", "skin2", "status", "createdAt", "updatedAt"]
+    },
+    "GameInvite": {
+      "title": "GameInvite",
+      "description": "Real-time invitation sent between accepted friends to join a custom room, online match, event, or tournament.",
+      "type": "object",
+      "properties": {
+        "inviteId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pairId": { "type": "string", "minLength": 3, "maxLength": 260, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participants": { "type": "array" },
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromName": { "type": "string", "minLength": 1, "maxLength": 50000 },
+        "fromSkin": { "type": "string", "minLength": 0, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "toUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toName": { "type": "string", "minLength": 1, "maxLength": 50000 },
+        "inviteType": { "type": "string", "enum": ["room", "match", "event", "tournament"] },
+        "roomCode": { "type": "string", "minLength": 4, "maxLength": 12, "pattern": "^[A-Z0-9]+$" },
+        "targetId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "targetName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["inviteId", "pairId", "participants", "fromUid", "fromName", "fromSkin", "toUid", "toName", "inviteType", "roomCode", "targetId", "targetName", "status", "createdAt", "updatedAt"]
+    },
+    "CustomSkin": {
+      "title": "CustomSkin",
+      "description": "Metadata for a permanently shared custom .glb character skin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sizeBytes": { "type": "number" },
+        "chunkCount": { "type": "number" },
+        "rotX": { "type": "number" },
+        "rotY": { "type": "number" },
+        "rotZ": { "type": "number" },
+        "isPublic": { "type": "boolean" },
+        "uploaderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uploaderName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "fileName", "sizeBytes", "chunkCount", "rotX", "rotY", "rotZ", "isPublic", "uploaderUid", "uploaderName", "createdAt", "updatedAt"]
+    },
+    "CustomSkinChunk": {
+      "title": "CustomSkinChunk",
+      "description": "Base64-encoded binary slice of a shared .glb skin stored beneath /customSkins/{skinId}/chunks/{chunkId}.",
+      "type": "object",
+      "properties": {
+        "skinId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "index": { "type": "number" },
+        "data": { "type": "string", "minLength": 1, "maxLength": 700000 },
+        "uploaderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["skinId", "index", "data", "uploaderUid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/usernames/{nameHash}": {
+      "schema": { "$ref": "#/entities/UsernameClaim" },
+      "description": "Global unique username reservations keyed by SHA-256 hex digest of normalized name."
+    },
+    "/players/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerAccount" },
+      "description": "Per-player synced game profile referencing an owned /usernames/{nameHash} document."
+    },
+    "/rooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/OnlineRoom" },
+      "description": "Public matchmaking and private party game rooms."
+    },
+    "/rooms/{roomCode}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/RoomPlayer" },
+      "description": "Live multiplayer state and emote/ability broadcasts for players inside a room."
+    },
+    "/friendships/{pairId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Friend requests and accepted friendships between players."
+    },
+    "/gameInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/GameInvite" },
+      "description": "Live friend invitations to rooms, matches, events, and tournaments."
+    },
+    "/customSkins/{skinId}": {
+      "schema": { "$ref": "#/entities/CustomSkin" },
+      "description": "Permanently shared custom .glb skins available for all players to load and try."
+    },
+    "/customSkins/{skinId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/CustomSkinChunk" },
+      "description": "Chunked base64 binary payloads for each shared .glb skin."
+    }
+  }
+}

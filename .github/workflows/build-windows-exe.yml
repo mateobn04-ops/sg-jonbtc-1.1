@@ -1,0 +1,38 @@
+name: Build Windows EXE (Electron)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: Build web bundle & Windows Electron EXE
+        run: npm run electron:build
+
+      - name: Package Stumble_JonBTC_Windows.zip with standalone EXE
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-zip | Out-Null
+          Copy-Item release/Stumble_JonBTC.exe dist-zip/Stumble_JonBTC.exe
+          Compress-Archive -Path dist-zip/Stumble_JonBTC.exe -DestinationPath Stumble_JonBTC_Windows.zip -Force
+
+      - name: Upload Windows ZIP Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Stumble_JonBTC_Windows
+          path: Stumble_JonBTC_Windows.zip

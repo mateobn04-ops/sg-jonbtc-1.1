@@ -1,0 +1,357 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPairId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 260 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHash(h) {
+      return h is string && h.size() == 64 && h.matches('^[a-f0-9]{64}$');
+    }
+
+    function isGuestUid(uid) {
+      return uid is string && uid.size() >= 10 && uid.size() <= 64 && uid.matches('^guest_[a-zA-Z0-9_\\-]+$');
+    }
+
+    function canActAs(uid) {
+      return isValidId(uid) && (
+        (isSignedIn() && uid == request.auth.uid) ||
+        (!isSignedIn() && isGuestUid(uid))
+      );
+    }
+
+    function isValidUsernameClaim(data, nameHash) {
+      return data.keys().hasAll(['ownerUid', 'nameHash', 'displayName', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'nameHash', 'displayName', 'createdAt'])
+        && canActAs(data.ownerUid)
+        && data.nameHash == nameHash
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50000
+        && data.createdAt == request.time;
+    }
+
+    function isValidPlayerAccount(data, userId) {
+      return data.keys().hasAll(['ownerUid', 'name', 'nameHash', 'equippedSkin', 'crowns', 'rp', 'rankedSeason', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'name', 'nameHash', 'equippedSkin', 'crowns', 'rp', 'rankedSeason', 'level', 'xp', 'createdAt', 'updatedAt'])
+        && data.ownerUid == userId
+        && canActAs(userId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 50000
+        && isValidHash(data.nameHash)
+        && data.equippedSkin is string && data.equippedSkin.size() <= 64 && data.equippedSkin.matches('^[a-zA-Z0-9_\\-]*$')
+        && (data.crowns is int || data.crowns is float) && data.crowns >= 0
+        && (data.rp is int || data.rp is float) && data.rp >= 0
+        && (data.rankedSeason is int || data.rankedSeason is float) && data.rankedSeason >= 1
+        && (!('level' in data) || ((data.level is int || data.level is float) && data.level >= 1 && data.level <= 9999))
+        && (!('xp' in data) || ((data.xp is int || data.xp is float) && data.xp >= 0 && data.xp <= 999))
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidRoom(data, roomCode) {
+      return data.keys().hasAll(['code', 'hostUid', 'hostName', 'mode', 'rounds', 'playerCount', 'useBots', 'mapId', 'status', 'roundMapId', 'roundNumber', 'startedAtMs', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'hostUid', 'hostName', 'mode', 'rounds', 'playerCount', 'useBots', 'mapId', 'status', 'roundMapId', 'roundNumber', 'startedAtMs', 'createdAt', 'updatedAt'])
+        && data.code == roomCode
+        && roomCode.size() >= 4 && roomCode.size() <= 12 && roomCode.matches('^[A-Z0-9]+$')
+        && isValidId(data.hostUid)
+        && data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 50000
+        && data.mode in ['classic', 'grandprix', 'teams']
+        && (data.rounds is int || data.rounds is float) && data.rounds >= 1 && data.rounds <= 10
+        && (data.playerCount is int || data.playerCount is float) && data.playerCount >= 1 && data.playerCount <= 32
+        && data.useBots is bool
+        && data.mapId is string && data.mapId.size() >= 1 && data.mapId.size() <= 64
+        && data.status in ['waiting', 'playing', 'finished']
+        && data.roundMapId is string && data.roundMapId.size() <= 64
+        && (data.roundNumber is int || data.roundNumber is float) && data.roundNumber >= 0 && data.roundNumber <= 10
+        && (data.startedAtMs is int || data.startedAtMs is float) && data.startedAtMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidRoomPlayer(data, playerId) {
+      return data.keys().hasAll(['uid', 'name', 'skinId', 'color', 'team', 'slotIndex', 'x', 'y', 'z', 'yaw', 'grounded', 'diving', 'eliminated', 'qualified', 'invisible', 'shielded', 'discoBall', 'actionKind', 'actionId', 'actionSeq', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'skinId', 'color', 'team', 'slotIndex', 'x', 'y', 'z', 'yaw', 'grounded', 'diving', 'eliminated', 'qualified', 'invisible', 'shielded', 'discoBall', 'actionKind', 'actionId', 'actionSeq', 'hitTargetUid', 'hitVx', 'hitVy', 'hitVz', 'hitStun', 'hitSeq', 'updatedAt'])
+        && data.uid == playerId
+        && canActAs(playerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 50000
+        && data.skinId is string && data.skinId.size() <= 64 && data.skinId.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.color is string && data.color.size() >= 1 && data.color.size() <= 24
+        && data.team in ['', 'blue', 'red']
+        && (data.slotIndex is int || data.slotIndex is float) && data.slotIndex >= 0 && data.slotIndex <= 31
+        && (data.x is int || data.x is float)
+        && (data.y is int || data.y is float)
+        && (data.z is int || data.z is float)
+        && (data.yaw is int || data.yaw is float)
+        && data.grounded is bool
+        && data.diving is bool
+        && data.eliminated is bool
+        && data.qualified is bool
+        && data.invisible is bool
+        && data.shielded is bool
+        && data.discoBall is bool
+        && data.actionKind in ['', 'emote', 'ability', 'combo']
+        && data.actionId is string && data.actionId.size() <= 64 && data.actionId.matches('^[a-z0-9_:]*$')
+        && (data.actionSeq is int || data.actionSeq is float) && data.actionSeq >= 0 && data.actionSeq <= 999999
+        && (!('hitTargetUid' in data) || (data.hitTargetUid is string && data.hitTargetUid.size() <= 128 && data.hitTargetUid.matches('^[a-zA-Z0-9_\\-]*$')))
+        && (!('hitVx' in data) || ((data.hitVx is int || data.hitVx is float) && data.hitVx >= -80 && data.hitVx <= 80))
+        && (!('hitVy' in data) || ((data.hitVy is int || data.hitVy is float) && data.hitVy >= -80 && data.hitVy <= 80))
+        && (!('hitVz' in data) || ((data.hitVz is int || data.hitVz is float) && data.hitVz >= -80 && data.hitVz <= 80))
+        && (!('hitStun' in data) || ((data.hitStun is int || data.hitStun is float) && data.hitStun >= 0 && data.hitStun <= 3))
+        && (!('hitSeq' in data) || ((data.hitSeq is int || data.hitSeq is float) && data.hitSeq >= 0 && data.hitSeq <= 999999))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidFriendship(data, pairId) {
+      return data.keys().hasAll(['pairId', 'participants', 'requesterUid', 'uid1', 'name1', 'skin1', 'uid2', 'name2', 'skin2', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['pairId', 'participants', 'requesterUid', 'uid1', 'name1', 'skin1', 'uid2', 'name2', 'skin2', 'status', 'createdAt', 'updatedAt'])
+        && data.pairId == pairId
+        && isValidId(data.uid1) && isValidId(data.uid2)
+        && data.uid1 < data.uid2
+        && pairId == data.uid1 + '_' + data.uid2
+        && data.participants is list && data.participants.size() == 2
+        && data.participants[0] == data.uid1 && data.participants[1] == data.uid2
+        && (data.requesterUid == data.uid1 || data.requesterUid == data.uid2)
+        && data.name1 is string && data.name1.size() >= 1 && data.name1.size() <= 50000
+        && data.name2 is string && data.name2.size() >= 1 && data.name2.size() <= 50000
+        && data.skin1 is string && data.skin1.size() <= 64 && data.skin1.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.skin2 is string && data.skin2.size() <= 64 && data.skin2.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.status in ['pending', 'accepted']
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidGameInvite(data, inviteId) {
+      return data.keys().hasAll(['inviteId', 'pairId', 'participants', 'fromUid', 'fromName', 'fromSkin', 'toUid', 'toName', 'inviteType', 'roomCode', 'targetId', 'targetName', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['inviteId', 'pairId', 'participants', 'fromUid', 'fromName', 'fromSkin', 'toUid', 'toName', 'inviteType', 'roomCode', 'targetId', 'targetName', 'status', 'createdAt', 'updatedAt'])
+        && data.inviteId == inviteId
+        && isValidId(data.fromUid) && isValidId(data.toUid) && data.fromUid != data.toUid
+        && data.participants is list && data.participants.size() == 2
+        && data.participants[0] == data.fromUid && data.participants[1] == data.toUid
+        && data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 50000
+        && data.toName is string && data.toName.size() >= 1 && data.toName.size() <= 50000
+        && data.fromSkin is string && data.fromSkin.size() <= 64 && data.fromSkin.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.inviteType in ['room', 'match', 'event', 'tournament']
+        && data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 12 && data.roomCode.matches('^[A-Z0-9]+$')
+        && data.targetId is string && data.targetId.size() <= 64 && data.targetId.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 120
+        && data.status in ['pending', 'accepted', 'declined']
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCustomSkin(data, skinId) {
+      return data.keys().hasAll(['id', 'name', 'fileName', 'sizeBytes', 'chunkCount', 'rotX', 'rotY', 'rotZ', 'isPublic', 'uploaderUid', 'uploaderName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'fileName', 'sizeBytes', 'chunkCount', 'rotX', 'rotY', 'rotZ', 'isPublic', 'uploaderUid', 'uploaderName', 'createdAt', 'updatedAt'])
+        && data.id == skinId
+        && isValidId(data.uploaderUid)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 64
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 128
+        && (data.sizeBytes is int || data.sizeBytes is float) && data.sizeBytes >= 1 && data.sizeBytes <= 18000000
+        && (data.chunkCount is int || data.chunkCount is float) && data.chunkCount >= 1 && data.chunkCount <= 40
+        && (data.rotX is int || data.rotX is float) && data.rotX >= -360 && data.rotX <= 360
+        && (data.rotY is int || data.rotY is float) && data.rotY >= -360 && data.rotY <= 360
+        && (data.rotZ is int || data.rotZ is float) && data.rotZ >= -360 && data.rotZ <= 360
+        && data.isPublic is bool
+        && data.uploaderName is string && data.uploaderName.size() >= 1 && data.uploaderName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCustomSkinChunk(data, skinId) {
+      return data.keys().hasAll(['skinId', 'index', 'data', 'uploaderUid', 'createdAt'])
+        && data.keys().hasOnly(['skinId', 'index', 'data', 'uploaderUid', 'createdAt'])
+        && data.skinId == skinId
+        && (data.index is int || data.index is float) && data.index >= 0 && data.index < 40
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 700000
+        && canActAs(data.uploaderUid)
+        && data.createdAt == request.time;
+    }
+
+    // Startup connection validation
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    // Global unique username reservations
+    match /usernames/{nameHash} {
+      allow get: if isValidHash(nameHash);
+      allow list: if false;
+      allow create: if isValidHash(nameHash) && isValidUsernameClaim(incoming(), nameHash);
+      allow update: if false;
+      allow delete: if isValidHash(nameHash) && canActAs(existing().ownerUid);
+    }
+
+    // Player profiles & global leaderboard (no PII)
+    match /players/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if (existing().crowns >= 0 || existing().rp >= 0) && request.query.limit <= 50;
+      allow create: if isValidId(userId)
+        && isValidPlayerAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && getAfter(/databases/$(database)/documents/usernames/$(incoming().nameHash)).data.ownerUid == userId;
+      allow update: if isValidId(userId)
+        && isValidPlayerAccount(incoming(), userId)
+        && canActAs(existing().ownerUid)
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'nameHash', 'equippedSkin', 'crowns', 'rp', 'rankedSeason', 'level', 'xp', 'updatedAt'])
+        && (
+          (incoming().nameHash == existing().nameHash && exists(/databases/$(database)/documents/usernames/$(existing().nameHash))) ||
+          getAfter(/databases/$(database)/documents/usernames/$(incoming().nameHash)).data.ownerUid == userId
+        );
+      allow delete: if false;
+    }
+
+    // Game rooms & live multiplayer players
+    match /rooms/{roomCode} {
+      allow get: if isValidId(roomCode);
+      allow list: if false;
+      allow create: if isValidId(roomCode)
+        && canActAs(incoming().hostUid)
+        && isValidRoom(incoming(), roomCode)
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(roomCode)
+        && isValidRoom(incoming(), roomCode)
+        && canActAs(existing().hostUid)
+        && existing().status != 'finished'
+        && incoming().hostUid == existing().hostUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'roundMapId', 'roundNumber', 'startedAtMs', 'updatedAt']);
+      allow delete: if isValidId(roomCode) && (
+        canActAs(existing().hostUid) ||
+        (roomCode.matches('^PUB[QRET][0-9]{2}$') && existing().updatedAt < request.time - duration.value(95, 's'))
+      );
+
+      match /players/{playerId} {
+        allow get: if isValidId(roomCode)
+          && isValidId(playerId)
+          && exists(/databases/$(database)/documents/rooms/$(roomCode));
+        allow list: if isValidId(roomCode)
+          && exists(/databases/$(database)/documents/rooms/$(roomCode));
+        allow create: if isValidId(roomCode)
+          && isValidId(playerId)
+          && isValidRoomPlayer(incoming(), playerId)
+          && exists(/databases/$(database)/documents/rooms/$(roomCode));
+        allow update: if isValidId(roomCode)
+          && isValidId(playerId)
+          && isValidRoomPlayer(incoming(), playerId)
+          && canActAs(existing().uid)
+          && incoming().uid == existing().uid
+          && exists(/databases/$(database)/documents/rooms/$(roomCode))
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'skinId', 'color', 'team', 'slotIndex', 'x', 'y', 'z', 'yaw', 'grounded', 'diving', 'eliminated', 'qualified', 'invisible', 'shielded', 'discoBall', 'actionKind', 'actionId', 'actionSeq', 'hitTargetUid', 'hitVx', 'hitVy', 'hitVz', 'hitStun', 'hitSeq', 'updatedAt']);
+        allow delete: if isValidId(roomCode)
+          && isValidId(playerId)
+          && canActAs(existing().uid);
+      }
+    }
+
+    // Friendships & friend requests
+    match /friendships/{pairId} {
+      allow get: if isValidPairId(pairId) && (canActAs(existing().uid1) || canActAs(existing().uid2));
+      allow list: if (
+        (isSignedIn() && request.auth.uid in existing().participants) ||
+        (!isSignedIn() && request.query.limit <= 50)
+      ) && request.query.limit <= 50;
+      allow create: if isValidPairId(pairId)
+        && isValidFriendship(incoming(), pairId)
+        && canActAs(incoming().requesterUid)
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time;
+      allow update: if isValidPairId(pairId)
+        && isValidFriendship(incoming(), pairId)
+        && existing().status == 'pending'
+        && incoming().status == 'accepted'
+        && incoming().pairId == existing().pairId
+        && incoming().participants == existing().participants
+        && incoming().requesterUid == existing().requesterUid
+        && incoming().uid1 == existing().uid1
+        && incoming().uid2 == existing().uid2
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && (
+          (isSignedIn() && request.auth.uid in existing().participants && request.auth.uid != existing().requesterUid) ||
+          (!isSignedIn() && (isGuestUid(existing().uid1) || isGuestUid(existing().uid2)))
+        );
+      allow delete: if isValidPairId(pairId) && (canActAs(existing().uid1) || canActAs(existing().uid2));
+    }
+
+    // Real-time game invites between friends
+    match /gameInvites/{inviteId} {
+      allow get: if isValidId(inviteId) && (canActAs(existing().fromUid) || canActAs(existing().toUid));
+      allow list: if (
+        (isSignedIn() && request.auth.uid in existing().participants) ||
+        (!isSignedIn() && request.query.limit <= 40)
+      ) && request.query.limit <= 40;
+      allow create: if isValidId(inviteId)
+        && isValidGameInvite(incoming(), inviteId)
+        && canActAs(incoming().fromUid)
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/rooms/$(incoming().roomCode))
+        && get(/databases/$(database)/documents/friendships/$(incoming().pairId)).data.status == 'accepted';
+      allow update: if isValidId(inviteId)
+        && isValidGameInvite(incoming(), inviteId)
+        && existing().status == 'pending'
+        && incoming().status in ['accepted', 'declined']
+        && canActAs(existing().toUid)
+        && incoming().inviteId == existing().inviteId
+        && incoming().pairId == existing().pairId
+        && incoming().participants == existing().participants
+        && incoming().fromUid == existing().fromUid
+        && incoming().toUid == existing().toUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(inviteId) && (canActAs(existing().fromUid) || canActAs(existing().toUid));
+    }
+
+    // Shared custom .glb skins & chunks
+    match /customSkins/{skinId} {
+      allow get: if isValidId(skinId);
+      allow list: if existing().isPublic == true && request.query.limit <= 30;
+      allow create: if isValidId(skinId)
+        && canActAs(incoming().uploaderUid)
+        && isValidCustomSkin(incoming(), skinId)
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(skinId)
+        && isValidCustomSkin(incoming(), skinId)
+        && canActAs(existing().uploaderUid)
+        && incoming().id == existing().id
+        && incoming().uploaderUid == existing().uploaderUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['rotX', 'rotY', 'rotZ', 'updatedAt']);
+      allow delete: if false;
+
+      match /chunks/{chunkId} {
+        allow get: if isValidId(skinId)
+          && isValidId(chunkId)
+          && exists(/databases/$(database)/documents/customSkins/$(skinId));
+        allow list: if false;
+        allow create: if isValidId(skinId)
+          && isValidId(chunkId)
+          && isValidCustomSkinChunk(incoming(), skinId)
+          && get(/databases/$(database)/documents/customSkins/$(skinId)).data.uploaderUid == incoming().uploaderUid;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

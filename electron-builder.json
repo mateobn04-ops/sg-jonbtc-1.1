@@ -1,0 +1,33 @@
+{
+  "appId": "com.jonbtc.stumblejonbtc",
+  "productName": "Stumble JonBTC",
+  "extraMetadata": {
+    "main": "electron/main.cjs",
+    "author": "JonBTC"
+  },
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "package.json"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      },
+      {
+        "target": "zip",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "public/assets/aistudio/image_1c168ce3.png",
+    "artifactName": "Stumble_JonBTC_${arch}.${ext}"
+  },
+  "portable": {
+    "artifactName": "Stumble_JonBTC.exe"
+  }
+}
